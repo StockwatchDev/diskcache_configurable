@@ -10,3 +10,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added 0.1.0 ###
 
 - Project scaffolding: packaging with Poetry, tox environments and GitHub workflows.
+- A `DiskCacheConfigSection` for the folder and the settings of a cache, with a `DiskCacheSQLiteConfigSection` for
+  its SQLite pragmas. The values are checked when loading, which `diskcache` does not do.

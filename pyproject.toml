@@ -65,10 +65,9 @@ replace = '## [{new_version}] - Unreleased'
 build-backend = "poetry.core.masonry.api"
 requires = ["poetry-core>=2.2"]
 
-# shortcut: declared but not imported yet; remove each name when the code imports it, and this table at the latest
-# when the config section is complete
+# shortcut: declared but not imported yet; remove this table when the code creates a cache
 [tool.check-dependencies]
-known-extra = ["application-settings", "pydantic", "diskcache"]
+known-extra = ["diskcache"]
 
 [tool.pylint.MAIN]
 load-plugins = [
@@ -125,6 +124,11 @@ warn_redundant_casts = true
 warn_return_any = true
 warn_unused_configs = true
 warn_unused_ignores = true
+
+# diskcache has no type information
+[[tool.mypy.overrides]]
+module = ["diskcache", "diskcache.*"]
+ignore_missing_imports = true
 
 [tool.black]
 line-length = 119
