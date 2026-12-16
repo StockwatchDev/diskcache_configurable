@@ -65,10 +65,6 @@ replace = '## [{new_version}] - Unreleased'
 build-backend = "poetry.core.masonry.api"
 requires = ["poetry-core>=2.2"]
 
-# shortcut: declared but not imported yet; remove this table when the code creates a cache
-[tool.check-dependencies]
-known-extra = ["diskcache"]
-
 [tool.pylint.MAIN]
 load-plugins = [
   "pylint.extensions.bad_builtin",

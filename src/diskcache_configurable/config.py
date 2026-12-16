@@ -4,13 +4,17 @@ from __future__ import annotations
 
 # only used for HIGHEST_PROTOCOL, nothing is unpickled here
 import pickle  # nosec B403
-from typing import Annotated, Literal
+from dataclasses import asdict, fields
+from typing import Annotated, Any, Literal, TypeVar
 
 from application_settings import ConfigSectionBase, attributes_doc, dataclass
+from diskcache import Cache, Disk, FanoutCache, JSONDisk
 from pydantic import Field
 
 _EvictionPolicy = Literal["none", "least-recently-stored", "least-recently-used", "least-frequently-used"]
 _JournalMode = Literal["delete", "truncate", "persist", "memory", "wal", "off"]
+_DISKS = {"pickle": Disk, "json": JSONDisk}
+_CacheT = TypeVar("_CacheT")
 
 
 @attributes_doc
@@ -93,3 +97,43 @@ class DiskCacheConfigSection(ConfigSectionBase):  # pylint: disable=too-many-ins
     def __post_init__(self) -> None:
         if self.disk_compress_level is not None and self.disk != "json":
             raise ValueError("disk_compress_level can only be used with disk = 'json'")
+
+    def as_cache_kwargs(self) -> dict[str, Any]:
+        """Create the keyword arguments for a Cache or FanoutCache, without the directory, the shards and the options
+        that are not set."""
+        values = {
+            section_field.name: getattr(self, section_field.name)
+            for section_field in fields(self)
+            if section_field.name not in ("directory", "shards", "sqlite")
+        }
+        values |= {f"sqlite_{name}": value for name, value in asdict(self.sqlite).items()}
+        if self.disk is not None:
+            values["disk"] = _DISKS[self.disk]
+        return {name: value for name, value in values.items() if value is not None}
+
+    def create_cache(self, **kwargs: Any) -> Cache:
+        """Create the Cache. Keyword arguments are passed on to Cache of diskcache and win over the config. Each call
+        opens the cache again, so create it once, keep it and close it when you are done."""
+        return self._open(Cache, self.as_cache_kwargs() | kwargs)
+
+    def create_fanout_cache(self, **kwargs: Any) -> FanoutCache:
+        """Create the FanoutCache, which is divided in shards to let more writers work at the same time. Keyword
+        arguments are handled as by create_cache."""
+        shards = {} if self.shards is None else {"shards": self.shards}
+        return self._open(FanoutCache, shards | self.as_cache_kwargs() | kwargs)
+
+    def _open(self, cache_class: type[_CacheT], kwargs: dict[str, Any]) -> _CacheT:
+        kwargs = {"directory": self.directory} | kwargs
+        # diskcache would make a new temporary folder each time
+        if not kwargs["directory"]:
+            raise ValueError("no cache directory is configured: set directory")
+        try:
+            return cache_class(**kwargs)
+        except TypeError as error:
+            # diskcache passes disk_compress_level on to every disk, also to one that does not have it
+            if "compress_level" not in str(error):
+                raise
+            raise ValueError(
+                "the disk does not accept disk_compress_level, which is set in the config or stored in "
+                f"'{kwargs['directory']}': use disk = 'json', or remove the setting or use another directory"
+            ) from error
