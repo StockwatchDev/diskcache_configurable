@@ -1,4 +1,4 @@
-"""Tests that run the code in the README and load its config files, so that they keep working."""
+"""Tests that run the code in the README and load its config files and those of the docs, so that they keep working."""
 
 import os
 import re
@@ -12,16 +12,21 @@ import pytest
 
 from diskcache_configurable import DiskCacheConfigSection, DiskCacheSQLiteConfigSection
 
-README = Path(__file__).parent.parent / "README.md"
+ROOT = Path(__file__).parent.parent
+README = ROOT / "README.md"
+# not in the source distribution
+USAGE_PAGE = ROOT / "docs" / "docs" / "2-Basic_usage.md"
 
 
 def code_blocks(page: Path, language: str) -> list[str]:
-    """The fenced code blocks of a Markdown page in this language."""
-    return re.findall(rf"```{language}\n(.*?)```", page.read_text(encoding="utf-8"), re.DOTALL)
+    """The fenced code blocks of a Markdown page in this language; none if the page is not there."""
+    text = page.read_text(encoding="utf-8") if page.is_file() else ""
+    return re.findall(rf"```{language}\n(.*?)```", text, re.DOTALL)
 
 
 CONFIGS = code_blocks(README, "toml")
 SNIPPETS = code_blocks(README, "python")
+USAGE_CONFIGS = code_blocks(USAGE_PAGE, "toml")
 
 
 def unknown_options(config: str) -> list[str]:
@@ -54,9 +59,15 @@ def test_readme_has_the_snippets() -> None:
     assert "${env:" in CONFIGS[1]
 
 
-@pytest.mark.parametrize("config", CONFIGS)
+@pytest.mark.skipif(not USAGE_PAGE.is_file(), reason="the docs are not in this tree")
+def test_usage_page_has_the_configs() -> None:
+    """As above, for the page of the docs."""
+    assert len(USAGE_CONFIGS) == 2
+
+
+@pytest.mark.parametrize("config", CONFIGS + USAGE_CONFIGS)
 def test_every_config_is_valid(config: str, tmp_path: Path) -> None:
-    """Each config file of the README has existing options only and can be shown."""
+    """Each config file of the README and the usage page has existing options only and can be shown."""
     assert not unknown_options(config)
     assert run(tmp_path, config, "-m", "diskcache_configurable").startswith("directory = cache\n")
 

@@ -31,6 +31,8 @@ jobs:
             toxenv: 'style'
           - python: '3.14'
             toxenv: 'security'
+          - python: '3.14'
+            toxenv: 'docs'
     name: "${{ matrix.toxenv }} for python ${{ matrix.python }}"
 
     steps:
@@ -55,7 +57,7 @@ jobs:
       - name: Install packages
         run: poetry install --no-interaction --no-root --only testrunner
 
-      # tox environments are named 'testing-py312' (no dot) and just 'mindeps', 'style' and 'security';
+      # tox environments are named 'testing-py312' (no dot) and just 'mindeps', 'style', 'security' and 'docs';
       # for a name that does not exist, tox either fails or succeeds without running anything
       - name: Run tests
         env:
@@ -63,7 +65,7 @@ jobs:
           TOXENV: ${{ matrix.toxenv }}
         run: |
           case "$TOXENV" in
-            mindeps|style|security) env_name="$TOXENV" ;;
+            mindeps|style|security|docs) env_name="$TOXENV" ;;
             *) env_name="$TOXENV-py${PYTHON//./}" ;;
           esac
           poetry run tox -e "$env_name"

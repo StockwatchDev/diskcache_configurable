@@ -112,7 +112,7 @@ without a config class of your own, call `DiskCacheStandaloneConfig.set_filepath
 `DiskCacheStandaloneConfig.get().diskcache_config.create_cache()` instead of `cache_from_cli()`.
 
 The [examples](https://github.com/StockwatchDev/diskcache_configurable/tree/develop/examples) show this, also with
-FastAPI.
+FastAPI. See the [documentation](https://stockwatchdev.github.io/diskcache_configurable/develop/) for all options.
 
 ## Security ##
 

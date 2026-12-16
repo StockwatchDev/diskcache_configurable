@@ -19,3 +19,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `python -m diskcache_configurable -c config.toml`, or create the cache with `cache_from_cli()` or
   `fanout_cache_from_cli()`. All use the new `DiskCacheStandaloneConfig`.
 - Examples, also with two caches and with FastAPI, and a README with usage.
+- Documentation with a generated overview of all options, and workflows that publish it and the releases to PyPI.
