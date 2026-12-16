@@ -35,6 +35,8 @@ def test_every_eviction_policy_of_diskcache_is_accepted(policy: str) -> None:
     "options",
     [
         {"timeout": -1},
+        {"directory": "${env:HOME}/cache"},
+        {"directory": "cache/${secret:name}"},
         {"timeout": math.inf},
         {"timeout": 2_000_001},
         {"shards": 0},

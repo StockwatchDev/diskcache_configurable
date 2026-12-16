@@ -15,6 +15,7 @@ _EvictionPolicy = Literal["none", "least-recently-stored", "least-recently-used"
 _JournalMode = Literal["delete", "truncate", "persist", "memory", "wal", "off"]
 _DISKS = {"pickle": Disk, "json": JSONDisk}
 _CacheT = TypeVar("_CacheT")
+NO_DIRECTORY = "no cache directory is configured: set directory"
 
 
 @attributes_doc
@@ -48,9 +49,11 @@ class DiskCacheConfigSection(ConfigSectionBase):  # pylint: disable=too-many-ins
     folder, so a setting that is not set keeps the stored value, or gets the default of diskcache for a new cache."""
 
     directory: str = ""
-    """Folder of the cache; diskcache expands '~' and environment variables in it. A relative path starts at the folder
-    that the program is started from, not that of the config file. Only use a folder that nobody but your application can
-    write to, because diskcache reads cached values with pickle. There is no default folder. Default: ''."""
+    """Folder of the cache. A relative path starts at the folder that the program is started from, not that of the config
+    file. Only use a folder that nobody but your application can write to, because diskcache reads cached values with
+    pickle. '~' at the start stands for your home folder, and '$NAME' for the environment variable NAME, anywhere in the
+    path; if that variable is not set, the text stays as it is and becomes part of the folder name. A reference such as
+    '${env:NAME}' only works as the whole value. There is no default folder. Default: ''."""
 
     # SQLite counts the milliseconds in 32 bits; with a larger number, or infinity, it does not wait at all
     timeout: Annotated[float, Field(ge=0, le=2_000_000)] | None = None
@@ -95,6 +98,9 @@ class DiskCacheConfigSection(ConfigSectionBase):  # pylint: disable=too-many-ins
     """The SQLite pragmas of the cache."""
 
     def __post_init__(self) -> None:
+        # application_settings only warns about a reference in a part of a value; diskcache would make a folder of it
+        if "${env:" in self.directory or "${secret:" in self.directory:
+            raise ValueError("directory has a reference that is not filled in: a reference must be the whole value")
         if self.disk_compress_level is not None and self.disk != "json":
             raise ValueError("disk_compress_level can only be used with disk = 'json'")
 
@@ -126,7 +132,7 @@ class DiskCacheConfigSection(ConfigSectionBase):  # pylint: disable=too-many-ins
         kwargs = {"directory": self.directory} | kwargs
         # diskcache would make a new temporary folder each time
         if not kwargs["directory"]:
-            raise ValueError("no cache directory is configured: set directory")
+            raise ValueError(NO_DIRECTORY)
         try:
             return cache_class(**kwargs)
         except TypeError as error:
