@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -114,6 +115,19 @@ def test_print_full_directory(
         assert capsys.readouterr().out.splitlines() == [f"directory = {directory}", *expected]
 
 
+def test_print_without_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The temporary folder is announced, not made."""
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp))
+    monkeypatch.setattr(sys, "argv", ["x", "-c", write_config(tmp_path, "[diskcache_config]\n")])
+    print_config_from_cli()
+    assert "using a new temporary folder" in caplog.text
+    assert not list(temp.iterdir())
+
+
 def test_config_file_that_is_asked_for_must_exist(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A mistyped path would otherwise give a confusing message about a missing directory."""
     monkeypatch.setattr(sys, "argv", ["x", "-c", str(tmp_path / "typo.toml")])
@@ -138,10 +152,11 @@ def test_python_m(tmp_path: Path) -> None:
 
 
 def test_python_m_without_config_file(tmp_path: Path) -> None:
-    """There is no default folder. An empty home, so that a default config file of whoever runs this is not found."""
+    """Zero config works. An empty home, so that a default config file of whoever runs this is not found."""
     result = run_module(tmp_path, home=tmp_path)
-    assert result.returncode == 1
-    assert "no cache directory is configured" in result.stderr
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["directory = (a new temporary folder)"]
+    assert "WARNING: no cache directory is configured" in result.stderr
 
 
 def test_python_m_shows_warnings(tmp_path: Path) -> None:

@@ -13,7 +13,7 @@ from diskcache_configurable import DiskCacheConfigSection
 
 
 def test_nothing_is_set_by_default() -> None:
-    """The stored settings and the defaults of diskcache apply; there is no default folder."""
+    """The stored settings and the defaults of diskcache apply; the folder is not set."""
     section = DiskCacheConfigSection()
     assert section.directory == ""
     assert all(getattr(section, field.name) is None for field in fields(section) if field.type.endswith("| None"))

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 # only used for HIGHEST_PROTOCOL, nothing is unpickled here
 import pickle  # nosec B403
 from dataclasses import asdict, fields
@@ -15,7 +17,11 @@ _EvictionPolicy = Literal["none", "least-recently-stored", "least-recently-used"
 _JournalMode = Literal["delete", "truncate", "persist", "memory", "wal", "off"]
 _DISKS = {"pickle": Disk, "json": JSONDisk}
 _CacheT = TypeVar("_CacheT")
-NO_DIRECTORY = "no cache directory is configured: set directory"
+NO_DIRECTORY_WARNING = (
+    "no cache directory is configured: using a new temporary folder, so the cache is not kept after a restart and not "
+    "shared with other processes; these folders are not removed"
+)
+logger = logging.getLogger(__name__)
 
 
 @attributes_doc
@@ -53,7 +59,8 @@ class DiskCacheConfigSection(ConfigSectionBase):  # pylint: disable=too-many-ins
     file. Only use a folder that nobody but your application can write to, because diskcache reads cached values with
     pickle. '~' at the start stands for your home folder, and '$NAME' for the environment variable NAME, anywhere in the
     path; if that variable is not set, the text stays as it is and becomes part of the folder name. A reference such as
-    '${env:NAME}' only works as the whole value. There is no default folder. Default: ''."""
+    '${env:NAME}' only works as the whole value. Without it, diskcache makes a new temporary folder each time a cache is
+    created, and a warning is logged. Default: ''."""
 
     # SQLite counts the milliseconds in 32 bits; with a larger number, or infinity, it does not wait at all
     timeout: Annotated[float, Field(ge=0, le=2_000_000)] | None = None
@@ -130,9 +137,9 @@ class DiskCacheConfigSection(ConfigSectionBase):  # pylint: disable=too-many-ins
 
     def _open(self, cache_class: type[_CacheT], kwargs: dict[str, Any]) -> _CacheT:
         kwargs = {"directory": self.directory} | kwargs
-        # diskcache would make a new temporary folder each time
         if not kwargs["directory"]:
-            raise ValueError(NO_DIRECTORY)
+            logger.warning(NO_DIRECTORY_WARNING)
+            kwargs["directory"] = None  # diskcache takes "" as a folder name, not as 'not given'
         try:
             return cache_class(**kwargs)
         except TypeError as error:
@@ -141,5 +148,5 @@ class DiskCacheConfigSection(ConfigSectionBase):  # pylint: disable=too-many-ins
                 raise
             raise ValueError(
                 "the disk does not accept disk_compress_level, which is set in the config or stored in "
-                f"'{kwargs['directory']}': use disk = 'json', or remove the setting or use another directory"
+                f"'{kwargs['directory'] or 'the temporary folder'}': use disk = 'json', or remove the setting or use another directory"
             ) from error

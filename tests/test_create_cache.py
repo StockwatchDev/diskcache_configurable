@@ -3,6 +3,7 @@
 # diskcache adds the settings of a cache as attributes at runtime
 # pylint: disable=no-member
 
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -64,10 +65,25 @@ def test_all_options_arrive_in_the_cache(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("method", ["create_cache", "create_fanout_cache"])
-def test_directory_is_required(method: str) -> None:
-    """There is no default cache."""
-    with pytest.raises(ValueError, match="set directory"):
-        getattr(DiskCacheConfigSection(), method)()
+def test_without_directory_a_temporary_folder_is_used(
+    method: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A new one each time, with a warning; diskcache must not get '', which it takes as a folder name."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    directories = []
+    for _ in range(2):
+        with getattr(DiskCacheConfigSection(), method)() as cache:
+            cache["key"] = "value"
+            directories.append(Path(cache.directory))
+    assert directories[0] != directories[1]
+    assert all(directory.parent == tmp_path for directory in directories)
+    assert caplog.text.count("using a new temporary folder") == 2
+
+
+def test_no_warning_with_a_directory(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """The warning is for the temporary folder only."""
+    DiskCacheConfigSection(directory=str(tmp_path)).create_cache().close()
+    assert not caplog.records
 
 
 def test_arguments_from_code_win(tmp_path: Path) -> None:
