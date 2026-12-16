@@ -1,4 +1,7 @@
 # Byte-compiled / optimized / DLL files
+# caches that the examples make when they are run from the project root
+/cache/
+
 __pycache__/
 *.py[cod]
 *$py.class

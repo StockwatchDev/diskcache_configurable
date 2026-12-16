@@ -18,3 +18,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Show what a config file gives, with the full path of the folder, with
   `python -m diskcache_configurable -c config.toml`, or create the cache with `cache_from_cli()` or
   `fanout_cache_from_cli()`. All use the new `DiskCacheStandaloneConfig`.
+- Examples, also with two caches and with FastAPI, and a README with usage.

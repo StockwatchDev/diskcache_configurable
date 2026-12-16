@@ -1,0 +1,13 @@
+# The folder is taken from the environment variable THUMBNAIL_CACHE_DIR. Without that variable, the text after the
+# comma is used. Such a reference must be the whole value.
+[thumbnails]
+directory = "${env:THUMBNAIL_CACHE_DIR,cache/thumbnails}"
+size_limit = 500_000_000
+
+# A FanoutCache, for many writers: it is divided in shards. Keys and values are stored as compressed JSON.
+[sessions]
+directory = "cache/sessions"
+shards = 4
+timeout = 1
+disk = "json"
+disk_compress_level = 6

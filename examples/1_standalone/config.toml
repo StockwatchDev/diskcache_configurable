@@ -1,0 +1,15 @@
+# The folder is relative to where the program is started from
+[diskcache_config]
+directory = "cache"
+# seconds to wait when another process is writing
+timeout = 5
+# about 100 MB; when the cache is full, the items that were not used for the longest time go first
+size_limit = 100_000_000
+eviction_policy = "least-recently-used"
+
+# The settings of diskcache that start with 'sqlite_', without that prefix
+[diskcache_config.sqlite]
+journal_mode = "wal"
+
+
+# Without 'directory', diskcache makes a new temporary folder on each start, so nothing is kept.
